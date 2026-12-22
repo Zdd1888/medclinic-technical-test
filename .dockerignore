@@ -1,0 +1,30 @@
+# Keep secrets, tests, history and local junk out of the image.
+.git
+.gitignore
+.github
+
+.env
+.env.*
+!.env.example
+
+tests
+docs
+data
+models
+exports
+*.csv
+
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.venv
+venv
+
+.idea
+.vscode
+CLAUDE.md
+README.md
+
+# NOTE: scripts/ and sql/ are NOT ignored on purpose, because the loader
+# runs inside the api container (docker compose exec api python scripts/load_data.py).
