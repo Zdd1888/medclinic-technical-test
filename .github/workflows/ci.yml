@@ -1,0 +1,95 @@
+name: CI
+
+# Runs on every push and every pull request.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Lint and tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # No password at all: this is a throw-away database that exists only during the job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Same variable names as .env.example. The tests create and drop "medclinic_test" themselves.
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_DB: medclinic
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Tests (pytest)
+        run: pytest
+
+  docker:
+    name: Docker compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Build and start (waits for the health checks)
+        run: docker compose up --build --detach --wait --wait-timeout 120
+
+      - name: API answers through nginx
+        run: |
+          curl -fsS http://localhost:8080/api/health | tee /dev/stderr | grep -q '"db":"ok"'
+
+      - name: Generate and load the data with one command
+        run: |
+          docker compose exec -T api sh -c "python scripts/generate_data.py && python scripts/load_data.py --reset"
+          curl -fsS "http://localhost:8080/api/stats/sms-effect"
+
+      - name: Train the model and ask for a prediction
+        run: |
+          docker compose exec -T api python scripts/train_model.py
+          curl -fsS -X POST http://localhost:8080/api/predict/no-show \
+            -H 'Content-Type: application/json' \
+            -d '{"lead_time_days": 10, "weekday": 2, "age": 35, "sms_reminder": false}'
+
+      - name: Only nginx is reachable from the host
+        run: |
+          if nc -z -w 2 localhost 5432; then echo "database port is open on the host"; exit 1; fi
+          if nc -z -w 2 localhost 8000; then echo "api port is open on the host"; exit 1; fi
+
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop and remove everything
+        if: always()
+        run: docker compose down --volumes
