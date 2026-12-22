@@ -1,0 +1,11 @@
+# Lint rules are pinned here so local runs and CI behave the same.
+line-length = 110
+target-version = "py310"
+
+[lint]
+# E/F: pycodestyle and pyflakes errors, I: sorted imports, B: likely bugs
+select = ["E", "F", "I", "B"]
+
+[lint.flake8-bugbear]
+# FastAPI puts Depends(...) and Query(...) in argument defaults on purpose.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
