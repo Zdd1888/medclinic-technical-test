@@ -109,3 +109,5 @@ network is fine and only the credentials are wrong.
 | `curl -v https://api.medclinic.sa/api/health` | Step by step: DNS, TCP connect, TLS handshake and certificate errors, then the HTTP status code and headers. It shows which layer fails (for example timeout, certificate expired, 502 from nginx). |
 | `ss -tulpn` (or `netstat -tulpn`) on the server | Which processes listen on which ports (80, 443, 8000, 5432). If nginx is not listening on 443, the site is unreachable even if the server is up. |
 | `docker logs <container>` (or `docker compose logs nginx api`) | What the application says: nginx upstream errors such as `connect() failed`, API tracebacks, or database login errors. |
+
+> Note: these answers were drafted with an AI assistant.
